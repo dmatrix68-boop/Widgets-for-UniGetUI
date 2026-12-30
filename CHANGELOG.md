@@ -18,6 +18,7 @@ Requires UniGetUI 2026.1.10 or newer. Tested with UniGetUI 2027.1.0.
   ([Devolutions/UniGetUI#4888](https://github.com/Devolutions/UniGetUI/issues/4888)).
 - Widgets reconnect on their own after UniGetUI has been restarted.
 - Package names and error messages with quotes or other special characters no longer break a widget.
+- The MSIX package can be built again: four logo images now have the required dimensions.
 
 ### Changed
 
@@ -27,4 +28,3 @@ Requires UniGetUI 2026.1.10 or newer. Tested with UniGetUI 2027.1.0.
 ### Known issues
 
 - All packages show the same generic icon, because the new API does not include icons in its list of updates.
-- Building the MSIX package fails because some logo images do not have the required dimensions. The app itself builds fine.

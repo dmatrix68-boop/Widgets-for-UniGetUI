@@ -13,7 +13,8 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-	<PublishTrimmed>true</PublishTrimmed>
+	<!-- Trimming removes COM/WinRT interop code, which makes the widget provider crash on startup -->
+	<PublishTrimmed>false</PublishTrimmed>
 	<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
 	<!-- Generates invalid code because the assembly name contains hyphens. Only needed for Native AOT -->
 	<CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
