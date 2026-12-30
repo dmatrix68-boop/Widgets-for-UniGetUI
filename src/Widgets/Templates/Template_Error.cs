@@ -1,4 +1,5 @@
-﻿
+﻿using System.Text.Json;
+
 namespace WidgetsForUniGetUI.Templates
 {
     internal class Template_Error : AbstractTemplate
@@ -18,7 +19,7 @@ namespace WidgetsForUniGetUI.Templates
         {
             return $$"""
                 {  
-                    "errorcode": "{{_errorMessage}}"
+                    "errorcode": "{{JsonEncodedText.Encode(_errorMessage)}}"
                 }
                 """;
         }

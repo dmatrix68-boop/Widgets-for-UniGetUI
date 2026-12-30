@@ -1,6 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Globalization;
-using System.Net.Http.Headers;
 using System.Timers;
 using WidgetsForUniGetUI.Templates;
 
@@ -9,30 +7,26 @@ namespace WidgetsForUniGetUI
 
     internal class WingetUIConnector
     {
-        private const double MINIMUM_REQUIRED_HOST_VERSION = 3.119;
-        private const string MINIMUM_REQUIRED_HOST_VERSION_STRING = "3.1.2-beta0";
-
         public event EventHandler<UpdatesCheckFinishedEventArgs>? UpdateCheckFinished;
 
-        private string SessionToken = "";
-        private bool is_connected_to_host = false;
         private bool update_cache_is_valid = false;
         private Package[] cached_updates = new Package[0];
 
         private System.Timers.Timer CacheExpirationTimer = new();
 
+        // Maps each widget to the id UniGetUI's API uses for its package manager
         public Dictionary<string, string> WidgetSourceReference = new()
         {
             {Widgets.All, ""},
-            {Widgets.Winget, "Winget"},
-            {Widgets.Scoop, "Scoop"},
-            {Widgets.Chocolatey, "Chocolatey"},
-            {Widgets.Pip, "Pip"},
-            {Widgets.Npm, "Npm"},
-            {Widgets.Dotnet, ".NET Tool"},
-            {Widgets.PowerShell5, "PowerShell"},
-            {Widgets.PowerShell7, "PowerShell7"},
-            {Widgets.Cargo, "Cargo"},
+            {Widgets.Winget, "winget"},
+            {Widgets.Scoop, "scoop"},
+            {Widgets.Chocolatey, "chocolatey"},
+            {Widgets.Pip, "pip"},
+            {Widgets.Npm, "npm"},
+            {Widgets.Dotnet, "dotnet-tool"},
+            {Widgets.PowerShell5, "winps"},
+            {Widgets.PowerShell7, "pwsh"},
+            {Widgets.Cargo, "cargo"},
             {Widgets.Vcpkg, "vcpkg"}
         };
 
@@ -44,7 +38,6 @@ namespace WidgetsForUniGetUI
 
         public void ResetConnection()
         {
-            is_connected_to_host = false;
             ResetCachedUpdates();
         }
 
@@ -69,111 +62,6 @@ namespace WidgetsForUniGetUI
             string AllowedSource = WidgetSourceReference[Widget.Name];
             Package[] found_updates;
 
-            // Connect to UniGetUI if needed
-
-            try
-            {
-                if (!is_connected_to_host)
-                {
-                    Logger.Log("GetAvailableUpdates: BEGIN connection to the host");
-
-                    new Template_LoadingPage(Widget).UpdateWidget();
-
-                    string path_1 = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".wingetui", "CurrentSessionToken");
-                    string path_2 = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniGetUI", "CurrentSessionToken");
-                    string path_3 = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniGetUI", "Configuration", "CurrentSessionToken");
-
-                    DateTime date_1 = DateTime.MinValue;
-                    DateTime date_2 = DateTime.MinValue;
-                    DateTime date_3 = DateTime.MinValue;
-
-                    string SessionTokenFile;
-
-                    if (File.Exists(path_1)) date_1 = new FileInfo(path_1).LastWriteTimeUtc;
-                    if (File.Exists(path_2)) date_2 = new FileInfo(path_2).LastWriteTimeUtc;
-                    if (File.Exists(path_3)) date_3 = new FileInfo(path_3).LastWriteTimeUtc;
-
-                    if (date_1 > date_2 && date_1 > date_3) SessionTokenFile = path_1;
-                    else if (date_2 > date_1 && date_2 > date_3) SessionTokenFile = path_2;
-                    else if (date_3 > date_1 && date_3 > date_2) SessionTokenFile = path_3;
-                    else SessionTokenFile = path_3; // If none of the files exist
-
-                    if(!File.Exists(SessionTokenFile))
-                    {
-                        Logger.Log("GetAvailableUpdates: ABORTED connection to UniGetUI due to NO_AUTH_TOKEN");
-                        result.Succeeded = is_connected_to_host = false;
-                        result.ErrorReason = "NO_AUTH_TOKEN";
-                        if (UpdateCheckFinished != null) UpdateCheckFinished(this, result);
-                        return;
-                    }
-
-                    StreamReader reader = new(SessionTokenFile);
-                    SessionToken = reader.ReadToEnd().ToString().Replace("\n", "").Trim();
-                    reader.Close();
-
-                    HttpClient client = new();
-                    client.BaseAddress = new Uri("http://localhost:7058//");
-                    client.DefaultRequestHeaders.Accept.Clear();
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-                    HttpResponseMessage task = await client.GetAsync("/widgets/v1/get_wingetui_version?token=" + SessionToken);
-                    if (task.IsSuccessStatusCode)
-                    {
-                        double host_version;
-                        host_version = double.Parse(await task.Content.ReadAsStringAsync(), System.Globalization.CultureInfo.InvariantCulture);
-                        Logger.Log("Found UniGetUI " + host_version.ToString());
-
-                        if (host_version < MINIMUM_REQUIRED_HOST_VERSION)
-                        {
-                            string minVersion = MINIMUM_REQUIRED_HOST_VERSION.ToString(CultureInfo.InvariantCulture);
-                            string minVersionName = MINIMUM_REQUIRED_HOST_VERSION_STRING;
-
-                            Logger.Log("GetAvailableUpdates: ABORTED: MINIMUM_REQUIRED_HOST_VERSION "
-                                + $"{minVersion} ({minVersionName}) was not met by the host (host is {host_version})");
-                            result.Succeeded = is_connected_to_host = false;
-                            result.ErrorReason = "UniGetUI"
-                                + $" {minVersion} ({minVersionName}) is required. You are running UniGetUI version {host_version.ToString(CultureInfo.InvariantCulture)})";
-                            if (UpdateCheckFinished != null) UpdateCheckFinished(this, result);
-                            return;
-                        }
-                        else
-                        {
-                            Logger.Log("GetAvailableUpdates: SUCCESS Connected to host successfully.");
-                            is_connected_to_host = true;
-                        }
-                    }
-                    else if (task.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                    {
-                        Logger.Log("GetAvailableUpdates: ABORTED connection to UniGetUI due to UNAUTHORIZED");
-                        result.Succeeded = is_connected_to_host = false;
-                        result.ErrorReason = "UNAUTHORIZED";
-                        if (UpdateCheckFinished != null)
-                            UpdateCheckFinished(this, result);
-                        return;
-                    }
-                    else
-                    {
-                        Logger.Log("GetAvailableUpdates: ABORTED connection to UniGetUI due to StatusCode=" + task.StatusCode);
-                        result.Succeeded = is_connected_to_host = false;
-                        result.ErrorReason = "NO_WINGETUI";
-                        if (UpdateCheckFinished != null)
-                            UpdateCheckFinished(this, result);
-                        return;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Log("GetAvailableUpdates: ABORTED connection to host: An exception was thrown");
-                Logger.Log(ex.Message);
-                result.Succeeded = is_connected_to_host = false;
-                result.ErrorReason = "NO_WINGETUI";
-                if (UpdateCheckFinished != null)
-                    UpdateCheckFinished(this, result);
-                Logger.Log("END of GetAvailableUpdates()");
-                return;
-            }
-
             // Get fresh updates from the host if cached ones are not valid
 
             if (!update_cache_is_valid || DeepCheck)
@@ -185,33 +73,7 @@ namespace WidgetsForUniGetUI
                     new Template_LoadingPage(Widget).UpdateWidget();
 
                     Logger.Log("Fetching updates from server");
-                    HttpClient client = new();
-                    client.BaseAddress = new Uri("http://localhost:7058//");
-                    client.DefaultRequestHeaders.Accept.Clear();
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-                    HttpResponseMessage task = await client.GetAsync("/widgets/v1/get_updates?token=" + SessionToken);
-
-                    string outputString = await task.Content.ReadAsStringAsync();
-
-                    if (!task.IsSuccessStatusCode)
-                    {
-                        Logger.Log("GetAvailableUpdates: ABORT checking for updates due to StatusCode=" + task.StatusCode.ToString());
-                        throw new Exception("Update fetching failed with code " + task.StatusCode.ToString());
-                    }
-
-                    string purifiedString = outputString.Replace("\",\"status\":\"success\"}", "").Replace("{\"packages\":\"", "").Replace("\n", "").Trim();
-
-
-                    string[] packageStrings = purifiedString.Split("&&");
-                    int updateCount = packageStrings.Length;
-
-                    cached_updates = new Package[updateCount];
-                    for (int i = 0; i < updateCount; i++)
-                    {
-                        Package package = new(packageStrings[i]);
-                        cached_updates[i] = package;
-                    }
+                    cached_updates = await UniGetUIIpcClient.GetUpdates();
                     update_cache_is_valid = true;
                     CacheExpirationTimer.Stop();
                     CacheExpirationTimer.Start();
@@ -220,7 +82,12 @@ namespace WidgetsForUniGetUI
                 catch (Exception ex)
                 {
                     Logger.Log("GetAvailableUpdates: ABORTED checking for updates: An exception was thrown.");
-                    result.ErrorReason = "CANNOT_FETCH_UPDATES: " + ex.Message;
+                    result.ErrorReason = ex switch
+                    {
+                        UniGetUINotRunningException => "NO_WINGETUI",
+                        UnauthorizedAccessException => "UNAUTHORIZED",
+                        _ => "CANNOT_FETCH_UPDATES: " + ex.Message
+                    };
                     result.Succeeded = false;
                     if (UpdateCheckFinished != null)
                         UpdateCheckFinished(this, result);
@@ -291,12 +158,6 @@ namespace WidgetsForUniGetUI
                     FileName = "unigetui://showUniGetUI",
                     UseShellExecute = true
                 });
-                /*HttpClient client = new();
-                client.BaseAddress = new Uri("http://localhost:7058//");
-                client.DefaultRequestHeaders.Accept.Clear();
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-                await client.GetAsync("/widgets/v1/open_wingetui?token=" + SessionToken);*/
             }
             catch (Exception ex)
             {
@@ -314,12 +175,6 @@ namespace WidgetsForUniGetUI
                     FileName = "unigetui://showUpdatesPage",
                     UseShellExecute = true
                 });
-                /*HttpClient client = new();
-                client.BaseAddress = new Uri("http://localhost:7058//");
-                client.DefaultRequestHeaders.Accept.Clear();
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-                await client.GetAsync("/widgets/v1/view_on_wingetui?token=" + SessionToken);*/
             }
             catch (Exception ex)
             {
@@ -332,13 +187,8 @@ namespace WidgetsForUniGetUI
         {
             try
             {
-                HttpClient client = new();
-                client.BaseAddress = new Uri("http://localhost:7058//");
-                client.DefaultRequestHeaders.Accept.Clear();
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 cached_updates = cached_updates.Where((val, idx) => val != package).ToArray(); // Remove that widget from the current list
-
-                await client.GetAsync("/widgets/v1/update_package?token=" + SessionToken + "&id=" + package.Id);
+                await UniGetUIIpcClient.UpdatePackage(package);
             }
             catch (Exception ex)
             {
@@ -351,12 +201,7 @@ namespace WidgetsForUniGetUI
         {
             try
             {
-                HttpClient client = new();
-                client.BaseAddress = new Uri("http://localhost:7058//");
-                client.DefaultRequestHeaders.Accept.Clear();
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-                await client.GetAsync("/widgets/v1/update_all_packages?token=" + SessionToken);
+                await UniGetUIIpcClient.UpdateAllPackages();
             }
             catch (Exception ex)
             {
@@ -369,12 +214,7 @@ namespace WidgetsForUniGetUI
         {
             try
             {
-                HttpClient client = new();
-                client.BaseAddress = new Uri("http://localhost:7058//");
-                client.DefaultRequestHeaders.Accept.Clear();
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-                await client.GetAsync("/widgets/v1/update_all_packages_for_source?token=" + SessionToken + "&source=" + source);
+                await UniGetUIIpcClient.UpdateAllPackagesForManager(source);
             }
             catch (Exception ex)
             {
@@ -393,36 +233,16 @@ namespace WidgetsForUniGetUI
         public string Source { get; set; }
         public string ManagerName { get; set; }
         public string Icon { get; set; }
-        public bool isValid = true;
 
-        public Package(string packageString)
+        public Package(string name, string id, string version, string newVersion, string source, string managerName)
         {
-            try
-            {
-                string[] packageParts = packageString.Split('|');
-                Name = packageParts[0];
-                Id = packageParts[1];
-                Version = packageParts[2];
-                NewVersion = packageParts[3];
-                Source = packageParts[4];
-                ManagerName = packageParts[5];
-                if (packageParts[6] != "")
-                    Icon = packageParts[6];
-                else
-                    Icon = "https://marticliment.com/resources/widgets/package_color.png";
-            }
-            catch
-            {
-                isValid = false;
-                Name = "";
-                Id = "";
-                Version = "";
-                NewVersion = "";
-                Source = "";
-                ManagerName = "";
-                Icon = "https://marticliment.com/resources/widgets/package_color.png";
-                Logger.Log("Can't construct package, given packageString=" + packageString);
-            }
+            Name = name;
+            Id = id;
+            Version = version;
+            NewVersion = newVersion;
+            Source = source;
+            ManagerName = managerName;
+            Icon = "https://marticliment.com/resources/widgets/package_color.png"; // The API does not list icons
         }
     }
 

@@ -1,4 +1,5 @@
-﻿using Microsoft.Windows.Widgets;
+﻿using System.Text.Json;
+using Microsoft.Windows.Widgets;
 
 namespace WidgetsForUniGetUI.Templates
 {
@@ -268,10 +269,10 @@ namespace WidgetsForUniGetUI.Templates
                 {
                     data += "," + $"""
                          "Package{i}Visisble": true,
-                         "PackageName{i}":    "{p.Name}",
-                         "Version{i}":        "{p.Version}",
+                         "PackageName{i}":    "{JsonEncodedText.Encode(p.Name)}",
+                         "Version{i}":        "{JsonEncodedText.Encode(p.Version)}",
                          "Icon{i}":           "{p.Icon}",
-                         "NewVersion{i}":     "{p.NewVersion}"
+                         "NewVersion{i}":     "{JsonEncodedText.Encode(p.NewVersion)}"
 
                      """;
                 }

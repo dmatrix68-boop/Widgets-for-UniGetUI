@@ -15,6 +15,8 @@
     <ApplicationIcon>icon.ico</ApplicationIcon>
 	<PublishTrimmed>true</PublishTrimmed>
 	<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+	<!-- Generates invalid code because the assembly name contains hyphens. Only needed for Native AOT -->
+	<CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
 	<AssemblyName>Widgets-for-UniGetUI</AssemblyName>
   </PropertyGroup>
 
