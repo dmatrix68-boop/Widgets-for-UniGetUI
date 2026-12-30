@@ -27,7 +27,8 @@ namespace WidgetsForUniGetUI
             {Widgets.PowerShell5, "winps"},
             {Widgets.PowerShell7, "pwsh"},
             {Widgets.Cargo, "cargo"},
-            {Widgets.Vcpkg, "vcpkg"}
+            {Widgets.Vcpkg, "vcpkg"},
+            {Widgets.MsStore, "msstore"}
         };
 
         public WingetUIConnector()
