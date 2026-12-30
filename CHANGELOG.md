@@ -24,6 +24,8 @@ Requires UniGetUI 2026.1.10 or newer. Tested with UniGetUI 2027.1.0.
 
 - The widgets now use UniGetUI's new local API (`/uniget/v1`, over a named pipe by default) instead of the
   removed `/widgets/v1` API on `localhost:7058`. UniGetUI versions that only offer the old API are no longer supported.
+- The package has its own identity and is signed with a self-signed certificate. It does not replace the original
+  package: uninstall that one first and pin the widgets again.
 
 ### Known issues
 

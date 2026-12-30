@@ -27,7 +27,15 @@ Currently, the widgets allow viewing available updates, updating specific packag
 Supported package managers: WinGet, Microsoft Store, Scoop, Chocolatey, Pip, npm, .NET Tool, PowerShell 5.x, PowerShell 7.x, Cargo and vcpkg.
 
 ## Installation
-There are no prebuilt packages of this fork yet, so it has to be built from source.
+1. Uninstall the original *Widgets for UniGetUI*, if it is installed. The fork is a separate package, so widgets have to be pinned again.
+2. Download the `.msix` and `.cer` files from the [latest release](https://github.com/dmatrix68-boop/Widgets-for-UniGetUI/releases/latest).
+3. The package is signed with a self-signed certificate, which Windows has to trust first. Run this in PowerShell **as administrator**, in the download folder:
+   ```powershell
+   Import-Certificate -FilePath .\Widgets-for-UniGetUI.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+   ```
+   Only do this if you trust this repository: Windows will then accept any package signed with this certificate.
+4. Open the `.msix` file and install it. If Windows reports a missing dependency, install the [Windows App Runtime 1.6](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads-archive) (x64) first.
+5. Open the Windows Widgets board and add the UniGetUI widgets.
 
 The [releases of the original project](https://github.com/Devolutions/Widgets-for-UniGetUI/releases) do not contain the fixes of this fork and do not work with current UniGetUI versions. The original widgets are no longer available from the Microsoft Store.
 
